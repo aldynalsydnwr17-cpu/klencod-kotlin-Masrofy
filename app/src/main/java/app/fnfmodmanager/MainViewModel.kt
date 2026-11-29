@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.fnfmodmanager.data.ModToggle
 import app.fnfmodmanager.data.ActivityItem
 import app.fnfmodmanager.data.ConflictMode
 import app.fnfmodmanager.data.NotManagedException

@@ -157,6 +157,9 @@ object ModScan {
         }
 
         // 4: dependencies
+        if (src.files.none { it.path == META_NAME }) {
+            out += Finding(Severity.FIX, "المود مفيهوش _polymod_meta.json. هعمله تلقائي (اسم المجلد + نسخة لعبتك) عشان اللعبة تقرأه.")
+        }
         src.files.firstOrNull { it.path == META_NAME }?.let { meta ->
             val deps = parse(src, meta)?.optJSONObject("dependencies")
             deps?.keys()?.forEach { dep ->

@@ -17,11 +17,13 @@ class ModsRepository(private val context: Context, private val prefs: Prefs) {
         val root = ModsLocator.find(fs) ?: return emptyList()
         val installed = prefs.installedByApp
         val favorites = prefs.favorites
-        return fs.children(root).filter { it.isDir }.map { dir ->
-            runCatching { info(fs, dir, gameVersion, installed, favorites) }.getOrElse {
-                ModInfo(dir.name, dir.uri, dir.name, "", "", "", "", ModStatus.ERROR, "ما قدرتش أقرا الفولدر", null, dir.modified, dir.name in favorites)
+        fun read(dir: SafFs.Child, enabled: Boolean) =
+            runCatching { info(fs, dir, gameVersion, installed, favorites).copy(enabled = enabled) }.getOrElse {
+                ModInfo(dir.name, dir.uri, dir.name, "", "", "", "", ModStatus.ERROR, "ما قدرتش أقرا الفولدر", null, dir.modified, dir.name in favorites, enabled = enabled)
             }
-        }
+        val active = fs.children(root).filter { it.isDir }.map { read(it, true) }
+        val off = runCatching { ModsLocator.disabledDir(fs, create = false)?.let { d -> fs.children(d).filter { it.isDir }.map { read(it, false) } } }.getOrNull().orEmpty()
+        return active + off.filter { o -> active.none { it.folderName == o.folderName } }
     }
 
     private fun info(fs: SafFs, dir: SafFs.Child, game: String, installed: Set<String>, favorites: Set<String>): ModInfo {

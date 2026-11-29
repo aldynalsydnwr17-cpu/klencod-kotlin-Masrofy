@@ -13,11 +13,21 @@ import java.io.IOException
 import kotlin.coroutines.coroutineContext
 
 /** Where the mods live: the folder named "mods" inside the game's data folder. */
+const val DISABLED_DIR = "disabled_mods"
+
 object ModsLocator {
     fun find(fs: SafFs): Uri? {
         val root = fs.rootDoc()
         if (fs.rootName() == "mods") return root
         return fs.children(root).firstOrNull { it.isDir && it.name == "mods" }?.uri
+    }
+
+    /** Sibling of mods/ in the game's data folder. Null when the picked folder IS mods/ (no parent reachable). */
+    fun disabledDir(fs: SafFs, create: Boolean): Uri? {
+        if (fs.rootName() == "mods") return null
+        val root = fs.rootDoc()
+        fs.children(root).firstOrNull { it.isDir && it.name == DISABLED_DIR }?.let { return it.uri }
+        return if (create) fs.mkdir(root, DISABLED_DIR) else null
     }
 
     fun ensure(fs: SafFs): Uri {
@@ -31,12 +41,12 @@ class Installer(private val context: Context) {
     private val manifests = ManifestStore(context)
 
     suspend fun prepare(src: ModSource, isZip: Boolean, modsTree: Uri?): PreparedMod = withContext(Dispatchers.IO) {
-        val metaFile = src.files.first { it.path == META_NAME }
+        val metaFile = src.files.firstOrNull { it.path == META_NAME }
         var title = ""
         var author = ""
         var api = ""
         var readable = true
-        try {
+        if (metaFile != null) try {
             val raw = src.open(metaFile).use { it.readBytes() }
             if (raw.isEmpty()) {
                 readable = false
@@ -188,15 +198,13 @@ class Installer(private val context: Context) {
 
             // --- patch _polymod_meta.json (written last)
             onProgress(InstallPhase.PATCH, toCopy.size, totalBytes, META_NAME)
-            val metaFile = files.first { it.path == META_NAME }
-            val raw = p.source.open(metaFile).use { it.readBytes() }
-            val obj = JSONObject(String(raw, Charsets.UTF_8).removePrefix("﻿"))
-            val oldApi = obj.optString("api_version")
-            val newApi = gameVersion.ifBlank { oldApi }
-            if (newApi != oldApi) obj.put("api_version", newApi)
-            val bytes = obj.toString(2).replace("\\/", "/").toByteArray(Charsets.UTF_8)
-            writeVerified(fs, modDir, META_NAME, bytes)
-            entries += ManifestStore.Entry(META_NAME, bytes.size.toLong())
+            val metaFile = files.firstOrNull { it.path == META_NAME }
+            val raw = metaFile?.let { f -> runCatching { p.source.open(f).use { it.readBytes() } }.getOrNull() }
+            val fixed = MetaFix.build(raw, folder, gameVersion)
+            writeVerified(fs, modDir, META_NAME, fixed.bytes)
+            entries += ManifestStore.Entry(META_NAME, fixed.bytes.size.toLong())
+            if (fixed.created) warnings += "🔧 المود مكانش فيه _polymod_meta.json، فعملتله واحد افتراضي سليم."
+            else if (fixed.repaired) warnings += "🔧 ملف _polymod_meta.json كان ناقص أو بايظ فصلّحته."
 
             // --- final check
             onProgress(InstallPhase.VERIFY, files.size, totalBytes, "")
@@ -313,9 +321,7 @@ class Installer(private val context: Context) {
     suspend fun repatch(modsTree: Uri, metaDirUri: Uri, version: String): Unit = withContext(Dispatchers.IO) {
         val fs = SafFs(cr, modsTree)
         val meta = fs.children(metaDirUri).firstOrNull { it.name == META_NAME } ?: throw IOException("مفيش $META_NAME")
-        val obj = JSONObject(String(fs.readBytes(meta.uri), Charsets.UTF_8).removePrefix("﻿"))
-        obj.put("api_version", version)
-        val bytes = obj.toString(2).replace("\\/", "/").toByteArray(Charsets.UTF_8)
+        val bytes = MetaFix.build(runCatching { fs.readBytes(meta.uri) }.getOrNull(), fs.stat(metaDirUri)?.name ?: "mod", version).bytes
         fs.openOut(meta.uri, "wt").use { it.write(bytes); it.flush() }
         val st = fs.stat(meta.uri)
         if (st == null || st.size != bytes.size.toLong()) throw IOException("الكتابة ما اتأكدتش.")

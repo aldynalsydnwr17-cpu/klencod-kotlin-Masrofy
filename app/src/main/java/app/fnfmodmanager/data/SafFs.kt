@@ -73,6 +73,13 @@ class SafFs(private val cr: ContentResolver, val tree: Uri) {
         false
     }
 
+    /** Provider-side move (instant); null when the provider cannot move documents. */
+    fun move(doc: Uri, fromParent: Uri, toParent: Uri): Uri? = try {
+        normalize(DocumentsContract.moveDocument(cr, doc, fromParent, toParent))
+    } catch (e: Exception) {
+        null
+    }
+
     fun stat(uri: Uri): Stat? = try {
         cr.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE), null, null, null)?.use { c ->
             if (c.moveToFirst()) Stat(c.getString(0), if (c.isNull(1)) -1L else c.getLong(1)) else null

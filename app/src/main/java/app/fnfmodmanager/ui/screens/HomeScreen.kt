@@ -76,7 +76,7 @@ fun HomeScreen(state: UiState, player: PreviewPlayer.State, actions: HomeActions
         item { SectionHeader(stringResource(R.string.home_installed), icon = Ic.Library, action = stringResource(R.string.home_see_all), onAction = actions.onSeeAll) }
         if (state.mods.isNotEmpty()) {
             item {
-                val recent = state.mods.sortedByDescending { it.lastModified }.take(8)
+                val recent = state.mods.filter { it.enabled }.sortedByDescending { it.lastModified }.take(8)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(recent, key = { it.folderName }) { m -> ModCard(m, modActions, Modifier.width(190.dp)) }
                 }

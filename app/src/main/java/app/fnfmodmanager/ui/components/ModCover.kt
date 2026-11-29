@@ -43,7 +43,7 @@ fun ModCover(cover: File?, modifier: Modifier = Modifier, corner: Dp = 16.dp, ma
     if (bmp != null) {
         Image(bmp, null, base, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
     } else {
-        Image(painterResource(R.drawable.mod_placeholder), null, base.background(FnfColors.PlaceholderFill), contentScale = ContentScale.Crop)
+        Image(painterResource(R.drawable.ic_mod_default), null, base.background(FnfColors.PlaceholderFill), contentScale = ContentScale.Crop)
     }
 }
 
@@ -54,5 +54,5 @@ fun ModCoverBytes(bytes: ByteArray?, modifier: Modifier = Modifier, corner: Dp =
     val bmp = remember(bytes) { bytes?.let { b -> runCatching { BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }.getOrNull() } }
     val base = modifier.clip(shape)
     if (bmp != null) Image(bmp, null, base, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
-    else Image(painterResource(R.drawable.mod_placeholder), null, base.background(FnfColors.PlaceholderFill), contentScale = ContentScale.Crop)
+    else Image(painterResource(R.drawable.ic_mod_default), null, base.background(FnfColors.PlaceholderFill), contentScale = ContentScale.Crop)
 }

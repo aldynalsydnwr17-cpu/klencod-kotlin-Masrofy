@@ -1,6 +1,9 @@
 package app.fnfmodmanager
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import androidx.core.content.IntentCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +31,21 @@ class MainActivity : ComponentActivity() {
         if (uri != null) vm.setModsTree(uri)
     }
 
+    /** "Open with" / "Share to": a ZIP coming from the browser or a file manager. */
+    private fun handleIncoming(i: Intent?) {
+        val uri = when (i?.action) {
+            Intent.ACTION_VIEW -> i.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        } ?: return
+        vm.openExternalZip(uri)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncoming(intent)
+    }
+
     override fun onResume() {
         super.onResume()
         vm.refreshGame()
@@ -42,6 +60,7 @@ class MainActivity : ComponentActivity() {
             modsFolder = { modsFolderPicker.launch(null) },
             cover = { coverPicker.launch(arrayOf("image/*")) },
         )
+        if (savedInstanceState == null) handleIncoming(intent)
         setContent {
             val s by vm.ui.collectAsState()
             FnfTheme(amoled = s.amoled) { FnfApp(vm, pickers) }

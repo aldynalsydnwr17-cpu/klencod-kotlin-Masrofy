@@ -37,6 +37,8 @@ data class ModInfo(
     val customCover: Boolean = false,
     /** True when this app installed the mod and holds an install manifest for it (only those can be removed by the app). */
     val managed: Boolean = false,
+    /** False while the mod folder sits in disabled_mods/ (the game does not load it). */
+    val enabled: Boolean = true,
 )
 
 data class ActivityItem(val time: Long, val text: String, val ok: Boolean)
@@ -124,6 +126,8 @@ data class UiState(
     val amoled: Boolean = false,
     val verify: VerifyReport? = null,
     val verifying: Boolean = false,
+    /** Folder of the mod being moved between mods/ and disabled_mods/. */
+    val toggling: String? = null,
 ) {
     val detail: ModInfo? get() = detailName?.let { n -> mods.firstOrNull { it.folderName == n } }
 

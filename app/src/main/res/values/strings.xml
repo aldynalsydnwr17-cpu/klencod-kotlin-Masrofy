@@ -175,4 +175,8 @@
     <string name="home_version_fmt">الإصدار: v%1$s</string>
     <string name="home_path_fmt">المسار: %1$s</string>
     <string name="home_detected_ok">تم اكتشاف اللعبة بنجاح</string>
+    <string name="toast_mod_enabled">اتفعّل المود: %1$s</string>
+    <string name="toast_mod_disabled">اتوقّف المود: %1$s. اتنقل لـ disabled_mods</string>
+    <string name="toast_toggle_failed">ما قدرتش أغيّر حالة المود: %1$s</string>
+    <string name="mod_toggle_desc">تفعيل أو إيقاف المود</string>
 </resources>

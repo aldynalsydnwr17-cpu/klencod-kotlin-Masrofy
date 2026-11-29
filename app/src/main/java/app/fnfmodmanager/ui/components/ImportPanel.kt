@@ -46,7 +46,7 @@ fun ImportPanel(onPick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                FnfIcon(Ic.ImportFolder, size = 48.dp, red = true)
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_import_zip), null, Modifier.size(48.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.home_add_mod), style = MaterialTheme.typography.titleMedium, color = FnfColors.Text)

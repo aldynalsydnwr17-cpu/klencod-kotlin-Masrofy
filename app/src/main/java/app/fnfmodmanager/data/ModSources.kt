@@ -34,6 +34,19 @@ internal fun detectRoot(paths: List<String>): String? =
     paths.filter { it.substringAfterLast('/') == META_NAME }
         .minByOrNull { p -> p.count { it == '/' } }
         ?.removeSuffix(META_NAME)
+        ?: guessRoot(paths)
+
+private val MOD_DIRS = setOf("data", "images", "songs", "scripts", "shared", "preload", "music", "sounds", "fonts", "videos", "shaders", "_append")
+
+/** No _polymod_meta.json: the root is the shallowest folder that holds a known V-Slice asset folder (the installer writes a default meta). */
+private fun guessRoot(paths: List<String>): String? {
+    if (paths.any { it.substringAfterLast('/') == "pack.json" }) return null // Psych Engine mod
+    return paths.mapNotNull { p ->
+        val parts = p.split('/')
+        val i = parts.dropLast(1).indexOfFirst { it in MOD_DIRS }
+        if (i < 0) null else parts.take(i).joinToString("") { "$it/" }
+    }.minByOrNull { it.count { c -> c == '/' } }
+}
 
 internal fun notVsliceMessage(paths: List<String>): String =
     if (paths.any { it.substringAfterLast('/') == "pack.json" })

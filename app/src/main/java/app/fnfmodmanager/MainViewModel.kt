@@ -158,6 +158,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         rescan()
     }
 
+    fun setEnabled(mod: ModInfo, enable: Boolean) {
+        val tree = _ui.value.modsTree ?: return
+        if (_ui.value.toggling != null) return
+        _ui.update { it.copy(toggling = mod.folderName) }
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { ModToggle(ctx).setEnabled(tree, mod, enable) } }
+            _ui.update { it.copy(toggling = null) }
+            r.onSuccess {
+                toast(ctx.getString(if (enable) R.string.toast_mod_enabled else R.string.toast_mod_disabled, mod.title))
+                log(mod.title + if (enable) " اتفعّل" else " اتوقّف", true)
+                rescan()
+            }.onFailure {
+                toast(it.message ?: ctx.getString(R.string.toast_toggle_failed, mod.title), ToastKind.ERROR)
+                rescan()
+            }
+        }
+    }
+
     fun rescan() {
         val tree = _ui.value.modsTree ?: return
         viewModelScope.launch {
@@ -175,9 +193,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------------ install flow
     fun pickZip(uri: Uri) = prepareSource(isZip = true) { ZipModSource.open(ctx, uri) }
 
+    /** ZIP opened from outside the app (browser, file manager): prepared and installed straight away when nothing needs a decision. */
+    fun openExternalZip(uri: Uri) = prepareSource(isZip = true, auto = true) { ZipModSource.open(ctx, uri) }
+
     fun pickSourceFolder(uri: Uri) = prepareSource(isZip = false) { TreeModSource.open(ctx, uri) }
 
-    private fun prepareSource(isZip: Boolean, open: () -> ModSource) {
+    private fun prepareSource(isZip: Boolean, auto: Boolean = false, open: () -> ModSource) {
         viewModelScope.launch {
             closePending()
             _ui.update { it.copy(install = InstallUi.Preparing) }
@@ -187,6 +208,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val prepared = installer.prepare(src, isZip, _ui.value.modsTree)
                 lastPrepared = prepared
                 _ui.update { it.copy(install = InstallUi.Ready(prepared)) }
+                val s = _ui.value
+                if (auto && s.modsTree != null && !prepared.exists && s.gameVersion.isNotBlank()) confirmInstall(s.gameVersion)
             } catch (e: ModFormatException) {
                 closePending()
                 _ui.update { it.copy(install = InstallUi.Failed(e.message ?: "")) }
@@ -204,10 +227,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val tree = _ui.value.modsTree
         if (tree == null) {
             _ui.update { it.copy(install = InstallUi.Failed(ctx.getString(R.string.toast_choose_folder))) }
-            return
-        }
-        if (!p.metaReadable) {
-            _ui.update { it.copy(install = InstallUi.Failed(ctx.getString(R.string.install_meta_unreadable))) }
             return
         }
         val v = version.trim().ifEmpty { _ui.value.gameVersion }

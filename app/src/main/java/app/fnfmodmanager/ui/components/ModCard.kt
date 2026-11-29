@@ -14,7 +14,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,15 +52,19 @@ data class ModActions(
     val onRepatch: (ModInfo) -> Unit,
     val onVerify: (ModInfo) -> Unit,
     val onDelete: (ModInfo) -> Unit,
+    val onToggle: (ModInfo, Boolean) -> Unit = { _, _ -> },
+    /** Folder whose switch is busy (being moved). */
+    val busyFolder: String? = null,
 )
 
 /** Card as in the reference: cover with the ⋮ button, centred name and versions, then تفاصيل + تشغيل. */
 @Composable
 fun ModCard(mod: ModInfo, actions: ModActions, modifier: Modifier = Modifier) {
-    GlassCard(modifier.fillMaxWidth(), corner = 20.dp, onClick = { actions.onOpen(mod) }, contentPadding = PaddingValues(8.dp)) {
+    GlassCard(modifier.fillMaxWidth().alpha(if (mod.enabled) 1f else 0.55f), corner = 20.dp, onClick = { actions.onOpen(mod) }, contentPadding = PaddingValues(8.dp)) {
         Box {
             ModCover(mod.cover, Modifier.fillMaxWidth().aspectRatio(1.9f), corner = 14.dp)
             MoreMenu(mod, actions, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            ToggleSwitch(mod.enabled, actions.busyFolder == mod.folderName, { actions.onToggle(mod, it) }, Modifier.align(Alignment.TopStart).padding(6.dp))
         }
         Column(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(mod.title, style = MaterialTheme.typography.titleSmall, color = FnfColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -68,6 +81,25 @@ fun ModCard(mod: ModInfo, actions: ModActions, modifier: Modifier = Modifier) {
                 SecondaryButton(stringResource(R.string.card_info), { actions.onOpen(mod) }, Modifier.weight(1f), icon = Ic.Info, height = 38.dp, compact = true)
             }
         }
+    }
+}
+
+/** Enable/disable switch on the cover corner; the thumb carries the transparent power icon. */
+@Composable
+private fun ToggleSwitch(checked: Boolean, busy: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(modifier.clip(shape).background(FnfColors.Background.copy(alpha = 0.75f)).border(1.dp, FnfColors.GlassStroke.copy(alpha = 0.6f), shape), contentAlignment = Alignment.Center) {
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = !busy,
+            modifier = Modifier.scale(0.72f).semantics { contentDescription = "تفعيل أو إيقاف المود" },
+            thumbContent = { Icon(painterResource(R.drawable.ic_toggle_power), null, Modifier.size(SwitchDefaults.IconSize), tint = if (checked) FnfColors.Accent else FnfColors.Muted) },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White, checkedTrackColor = FnfColors.Accent, checkedBorderColor = FnfColors.Accent,
+                uncheckedThumbColor = FnfColors.Text, uncheckedTrackColor = FnfColors.Card, uncheckedBorderColor = FnfColors.GlassStroke,
+            ),
+        )
     }
 }
 

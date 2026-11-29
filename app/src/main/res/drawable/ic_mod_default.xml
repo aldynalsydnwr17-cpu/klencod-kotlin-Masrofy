@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default cover for a mod without an icon: open box with an arrow, transparent, neon red -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp" android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M60,64 L24,46 L60,28 L96,46 Z" android:strokeColor="#FF1E42" android:strokeWidth="4" android:strokeLineJoin="round" />
+    <path android:pathData="M24,46 V80 L60,98 V64 M96,46 V80 L60,98" android:strokeColor="#FF1E42" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M60,8 V30 M50,20 L60,30 L70,20" android:strokeColor="#FF1E42" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

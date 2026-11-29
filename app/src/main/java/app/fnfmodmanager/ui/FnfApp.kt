@@ -57,6 +57,8 @@ fun FnfApp(vm: MainViewModel, pickers: Pickers) {
         onRepatch = vm::repatch,
         onVerify = vm::verify,
         onDelete = vm::askDelete,
+        onToggle = vm::setEnabled,
+        busyFolder = state.toggling,
     )
     val home = HomeActions(
         onAddMod = { chooser = true },

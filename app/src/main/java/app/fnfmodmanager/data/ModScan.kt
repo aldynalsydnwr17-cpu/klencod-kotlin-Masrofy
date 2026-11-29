@@ -17,6 +17,7 @@ data class Finding(val severity: Severity, val text: String, val skipPaths: List
  *     (base renderTypes are read from the installed game; small built-in table as a fallback)
  *  2b. assets a character/stage JSON points to: wrong upper/lower case in the file name (Android is case-sensitive,
  *     Windows is not) -> FIX: the file is written under the name the JSON uses; truly missing files -> WARN
+ *  2c. .astc textures with no .png twin on a phone whose GPU cannot use ASTC -> WARN (images would be black/invisible)
  *  3. other JSON files under data/ that is empty or not valid JSON                      -> WARN
  *  4. "dependencies" in _polymod_meta.json naming a mod that is not installed-> WARN
  *  5. Lua scripts (Psych Engine), which V-Slice does not run                 -> WARN
@@ -85,11 +86,15 @@ object ModScan {
         val lowerIndex = HashMap<String, String>()
         for (path in have) lowerIndex.putIfAbsent(path.lowercase(), path)
         val baseReady = game.files.isNotEmpty()
-        fun need(rel: String) {
-            if (rel in have || rel in renames.values) return
-            if (baseReady && rel in game.files) return
-            val alt = lowerIndex[rel.lowercase()]
-            if (alt != null && alt !in renames) renames[alt] = rel else if (alt == null && baseReady) missing += rel
+        // Mobile mods ship textures as .astc (or .png) and character images live under shared/images; the game finds either.
+        val roots = listOf("images/", "shared/images/", "preload/images/")
+        fun need(ap: String, vararg exts: String) {
+            val cands = roots.flatMap { r -> exts.map { "$r$ap.$it" } }
+            if (cands.any { it in have || it in renames.values }) return
+            if (baseReady && cands.any { it in game.files }) return
+            val alt = cands.firstNotNullOfOrNull { c -> lowerIndex[c.lowercase()]?.let { a -> a to c } }
+            if (alt != null && alt.first !in renames) renames[alt.first] = alt.second
+            else if (alt == null && baseReady) missing += cands.first()
         }
         for (f in src.files) {
             val isChar = CHAR.matches(f.path)
@@ -103,8 +108,8 @@ object ModScan {
                 o.optJSONArray("animations")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("assetPath")?.let(paths::add) }
                 for (ap in paths.filter { it.isNotBlank() }) {
                     when (rt) {
-                        "sparrow", "multisparrow" -> { need("images/$ap.png"); need("images/$ap.xml") }
-                        "packer" -> { need("images/$ap.png"); need("images/$ap.txt") }
+                        "sparrow", "multisparrow" -> { need(ap, "png", "astc"); need(ap, "xml") }
+                        "packer" -> { need(ap, "png", "astc"); need(ap, "txt") }
                     }
                 }
             } else {
@@ -113,8 +118,8 @@ object ModScan {
                         val pr = a.optJSONObject(i) ?: continue
                         val ap = pr.optString("assetPath")
                         if (ap.isBlank() || ap.startsWith("#")) continue
-                        need("images/$ap.png")
-                        if ((pr.optJSONArray("animations")?.length() ?: 0) > 0) need("images/$ap.xml")
+                        need(ap, "png", "astc")
+                        if ((pr.optJSONArray("animations")?.length() ?: 0) > 0) need(ap, "xml")
                     }
                 }
             }
@@ -132,6 +137,13 @@ object ModScan {
                 Severity.WARN,
                 "المود بيطلب ${uniq.size} ملف صور مش موجودين فيه ولا في اللعبة (مثلاً ${uniq.take(3).joinToString("، ")}). الشخصيات أو الخلفيات دي هتطلع ناقصة أو سودا، والمود نفسه ناقص ومينفعش أصلّحه أنا.",
             )
+        }
+
+        // 2c: ASTC textures on a GPU that cannot use them
+        val astcOnly = src.files.map { it.path }.filter { it.endsWith(".astc", true) && !it.startsWith("_polymod_icon") }
+            .filter { a -> a.substring(0, a.length - 5).lowercase() + ".png" !in lowerIndex }
+        if (astcOnly.isNotEmpty() && GpuInfo.supportsAstc() == false) {
+            out += Finding(Severity.WARN, "المود صوره بصيغة ASTC (${astcOnly.size} ملف) وكارت الشاشة في جهازك بيقول إنه مش بيدعم ASTC. ده بيخلي الشخصيات والخلفيات تظهر سودا أو تختفي. دوّر على نسخة من المود بصيغة PNG.")
         }
 
         // 3: other data json

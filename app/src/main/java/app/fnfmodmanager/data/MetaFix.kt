@@ -6,7 +6,7 @@ import java.io.IOException
 
 /** Builds a valid _polymod_meta.json: repairs a broken one, creates a default one when missing, and sets api_version. */
 object MetaFix {
-    class Result(val bytes: ByteArray, val created: Boolean, val repaired: Boolean)
+    class Result(val bytes: ByteArray, val created: Boolean, val repaired: Boolean, val oldApi: String, val newApi: String)
 
     private val VERSION = Regex("\\d+\\.\\d+\\.\\d+")
     private const val DEFAULT_API = "0.8.8"
@@ -32,13 +32,14 @@ object MetaFix {
             if (ok.length() > 0) o.put("contributors", ok) else o.remove("contributors")
         }
         val old = o.optString("api_version")
-        o.put("api_version", gameVersion.takeIf { VERSION.matches(it) } ?: old.takeIf { VERSION.matches(it) } ?: DEFAULT_API)
+        val newApi = gameVersion.takeIf { VERSION.matches(it) } ?: old.takeIf { VERSION.matches(it) } ?: DEFAULT_API
+        o.put("api_version", newApi)
         val bytes = o.toString(2).replace("\\/", "/").toByteArray(Charsets.UTF_8)
         // Validation: what we are about to write must parse back with every required field.
         val back = parse(bytes)
         if (back == null || listOf("title", "description", "api_version", "mod_version", "license").any { back.optString(it).isBlank() }) {
             throw IOException("ملف _polymod_meta.json الناتج مش سليم، ما كتبتوش.")
         }
-        return Result(bytes, created, repaired)
+        return Result(bytes, created, repaired, old, newApi)
     }
 }

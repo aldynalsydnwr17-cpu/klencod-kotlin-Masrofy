@@ -218,7 +218,7 @@ class Installer(private val context: Context) {
             }
             manifests.save(ManifestStore.Manifest(folder, p.title, System.currentTimeMillis(), entries))
             finished = true
-            InstallResult(folder, p.title, toCopy.size + 1 - warnings.count { it.startsWith("اتخطّيت الملف") }, totalBytes, oldApi, newApi, warnings)
+            InstallResult(folder, p.title, toCopy.size + 1 - warnings.count { it.startsWith("اتخطّيت الملف") }, totalBytes, fixed.oldApi, fixed.newApi, warnings)
         } finally {
             if (!finished) withContext(NonCancellable) { fs.delete(modDir) }
         }

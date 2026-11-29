@@ -12,7 +12,7 @@ import java.util.zip.ZipFile
  */
 object BaseGame {
     /** character id -> renderType used by the game's own data/characters/<id>.json */
-    class Data(val renderTypes: Map<String, String>, val scripts: Set<String>)
+    class Data(val renderTypes: Map<String, String>, val scripts: Set<String>, val files: Set<String>)
     @Volatile private var cache: Pair<Long, Data>? = null
 
     private val CHARACTER = Regex("(^|/)data/characters/([^/]+)\\.json$")
@@ -21,18 +21,20 @@ object BaseGame {
     fun characters(context: Context): Data {
         val info = runCatching {
             context.packageManager.getPackageInfo(Prefs.GAME_PACKAGE, 0)
-        }.getOrNull() ?: return Data(emptyMap(), emptySet())
+        }.getOrNull() ?: return Data(emptyMap(), emptySet(), emptySet())
         val stamp = info.lastUpdateTime
         cache?.let { if (it.first == stamp) return it.second }
-        val ai = info.applicationInfo ?: return Data(emptyMap(), emptySet())
+        val ai = info.applicationInfo ?: return Data(emptyMap(), emptySet(), emptySet())
         val apks = listOfNotNull(ai.sourceDir) + (ai.splitSourceDirs?.toList() ?: emptyList())
         val out = HashMap<String, String>()
         val scripts = HashSet<String>()
+        val files = HashSet<String>()
         for (apk in apks) runCatching {
             ZipFile(apk).use { z ->
                 val e = z.entries()
                 while (e.hasMoreElements()) {
                     val entry = e.nextElement()
+                    if (!entry.isDirectory && files.size < 300_000) files += entry.name.removePrefix("assets/").removePrefix("assets/")
                     if (entry.isDirectory || entry.size > 2_000_000) continue
                     SCRIPT.find(entry.name)?.let { scripts += it.groupValues[2] }
                     val m = CHARACTER.find(entry.name) ?: continue
@@ -44,7 +46,7 @@ object BaseGame {
                 }
             }
         }
-        val d = Data(out, scripts)
+        val d = Data(out, scripts, files)
         cache = stamp to d
         return d
     }

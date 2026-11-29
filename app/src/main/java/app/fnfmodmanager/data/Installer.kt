@@ -123,6 +123,7 @@ class Installer(private val context: Context) {
 
             val files = p.source.files
             val skipPaths = p.findings.flatMap { it.skipPaths }.toSet()
+            val renames = p.findings.flatMap { it.rename.entries }.associate { it.key to it.value }
             val toCopy = files.filter { it.path != META_NAME && it.path !in skipPaths }
             p.findings.filter { it.skipPaths.isNotEmpty() }.forEach { warnings += it.text }
             val totalBytes = toCopy.sumOf { maxOf(it.size, 0L) }
@@ -132,8 +133,9 @@ class Installer(private val context: Context) {
 
             for ((index, f) in toCopy.withIndex()) {
                 coroutineContext.ensureActive()
-                val name = f.path.substringAfterLast('/')
-                val parent = dirFor(f.path.substringBeforeLast('/', ""))
+                val destPath = renames[f.path] ?: f.path
+                val name = destPath.substringAfterLast('/')
+                val parent = dirFor(destPath.substringBeforeLast('/', ""))
                 var ok = false
                 var written = 0L
                 for (attempt in 0..1) {
@@ -164,7 +166,7 @@ class Installer(private val context: Context) {
                     val expected = if (f.size >= 0) f.size else written
                     if (st != null && st.name == name && st.size == expected) {
                         ok = true
-                        entries += ManifestStore.Entry(f.path, expected)
+                        entries += ManifestStore.Entry(destPath, expected)
                         break
                     }
                     fs.delete(uri)
@@ -182,7 +184,7 @@ class Installer(private val context: Context) {
                 writeVerified(fs, dirFor(path.substringBeforeLast('/', "")), name, ByteArray(0))
                 entries += ManifestStore.Entry(path, 0L)
             }
-            p.findings.filter { it.inject.isNotEmpty() }.forEach { warnings += "🔧 " + it.text }
+            p.findings.filter { it.inject.isNotEmpty() || it.rename.isNotEmpty() }.forEach { warnings += "🔧 " + it.text }
 
             // --- patch _polymod_meta.json (written last)
             onProgress(InstallPhase.PATCH, toCopy.size, totalBytes, META_NAME)

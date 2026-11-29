@@ -6,7 +6,7 @@ import org.json.JSONObject
 enum class Severity { CRASH, WARN, FIX }
 
 /** One thing the pre-install check found. [skipPaths] are files the installer leaves out so the game does not crash. */
-data class Finding(val severity: Severity, val text: String, val skipPaths: List<String> = emptyList(), val inject: List<String> = emptyList())
+data class Finding(val severity: Severity, val text: String, val skipPaths: List<String> = emptyList(), val inject: List<String> = emptyList(), val rename: Map<String, String> = emptyMap())
 
 /**
  * Pre-install check ("mod doctor"). Rules:
@@ -15,6 +15,8 @@ data class Finding(val severity: Severity, val text: String, val skipPaths: List
  *     (what working skin mods ship) so the game's own script for that character stops forcing its render type;
  *     if the game has no such script, CRASH and the file is skipped
  *     (base renderTypes are read from the installed game; small built-in table as a fallback)
+ *  2b. assets a character/stage JSON points to: wrong upper/lower case in the file name (Android is case-sensitive,
+ *     Windows is not) -> FIX: the file is written under the name the JSON uses; truly missing files -> WARN
  *  3. other JSON files under data/ that is empty or not valid JSON                      -> WARN
  *  4. "dependencies" in _polymod_meta.json naming a mod that is not installed-> WARN
  *  5. Lua scripts (Psych Engine), which V-Slice does not run                 -> WARN
@@ -75,6 +77,61 @@ object ModScan {
                     )
                 }
             }
+        }
+
+        // 2b: assets referenced by characters and stages (case fix / missing)
+        val renames = LinkedHashMap<String, String>()
+        val missing = ArrayList<String>()
+        val lowerIndex = HashMap<String, String>()
+        for (path in have) lowerIndex.putIfAbsent(path.lowercase(), path)
+        val baseReady = game.files.isNotEmpty()
+        fun need(rel: String) {
+            if (rel in have || rel in renames.values) return
+            if (baseReady && rel in game.files) return
+            val alt = lowerIndex[rel.lowercase()]
+            if (alt != null && alt !in renames) renames[alt] = rel else if (alt == null && baseReady) missing += rel
+        }
+        for (f in src.files) {
+            val isChar = CHAR.matches(f.path)
+            val isStage = f.path.startsWith("data/stages/") && f.path.endsWith(".json")
+            if (!isChar && !isStage) continue
+            if (f.path in out.flatMap { it.skipPaths }) continue
+            val o = parse(src, f) ?: continue
+            if (isChar) {
+                val rt = o.optString("renderType").lowercase()
+                val paths = ArrayList<String>().apply { add(o.optString("assetPath")) }
+                o.optJSONArray("animations")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("assetPath")?.let(paths::add) }
+                for (ap in paths.filter { it.isNotBlank() }) {
+                    when (rt) {
+                        "sparrow", "multisparrow" -> { need("images/$ap.png"); need("images/$ap.xml") }
+                        "packer" -> { need("images/$ap.png"); need("images/$ap.txt") }
+                    }
+                }
+            } else {
+                o.optJSONArray("props")?.let { a ->
+                    for (i in 0 until a.length()) {
+                        val pr = a.optJSONObject(i) ?: continue
+                        val ap = pr.optString("assetPath")
+                        if (ap.isBlank() || ap.startsWith("#")) continue
+                        need("images/$ap.png")
+                        if ((pr.optJSONArray("animations")?.length() ?: 0) > 0) need("images/$ap.xml")
+                    }
+                }
+            }
+        }
+        if (renames.isNotEmpty()) {
+            out += Finding(
+                Severity.FIX,
+                "ظبطت حالة الأحرف (كبير/صغير) في أسماء ${renames.size} ملف عشان تطابق اللي مكتوب في ملفات الشخصيات والمراحل (أندرويد بيفرّق بين الحرفين، وويندوز لأ). ده من أشهر أسباب اختفاء الشخصيات والخلفيات. مثلاً: ${renames.keys.first()} ← ${renames.values.first()}",
+                rename = renames.toMap(),
+            )
+        }
+        if (missing.isNotEmpty()) {
+            val uniq = missing.distinct()
+            out += Finding(
+                Severity.WARN,
+                "المود بيطلب ${uniq.size} ملف صور مش موجودين فيه ولا في اللعبة (مثلاً ${uniq.take(3).joinToString("، ")}). الشخصيات أو الخلفيات دي هتطلع ناقصة أو سودا، والمود نفسه ناقص ومينفعش أصلّحه أنا.",
+            )
         }
 
         // 3: other data json

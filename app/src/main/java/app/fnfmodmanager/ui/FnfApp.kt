@@ -30,6 +30,9 @@ import app.fnfmodmanager.ui.screens.InstallSheet
 import app.fnfmodmanager.ui.screens.LibraryScreen
 import app.fnfmodmanager.ui.screens.ModDetailSheet
 import app.fnfmodmanager.ui.screens.SettingsScreen
+import app.fnfmodmanager.ui.screens.SettingsTools
+import app.fnfmodmanager.ui.screens.EditModSheet
+import app.fnfmodmanager.ui.screens.RestoreConfirm
 import app.fnfmodmanager.ui.screens.VersionEditor
 
 class Pickers(val zip: () -> Unit, val sourceFolder: () -> Unit, val modsFolder: () -> Unit, val cover: () -> Unit, val icon: () -> Unit)

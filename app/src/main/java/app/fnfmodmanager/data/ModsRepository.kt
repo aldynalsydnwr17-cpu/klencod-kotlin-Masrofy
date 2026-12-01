@@ -28,6 +28,8 @@ class ModsRepository(private val context: Context, private val prefs: Prefs) {
 
     private fun info(fs: SafFs, dir: SafFs.Child, game: String, installed: Set<String>, favorites: Set<String>): ModInfo {
         val kids = fs.children(dir.uri)
+        val man = manifests.load(dir.name)
+        val tags = if (man != null) ModTags.fromPaths(man.files.map { it.path }) else if (kids.any { it.isDir && it.name == "songs" }) listOf(ModTag.SONG) else emptyList()
         val meta = kids.firstOrNull { it.name == META_NAME }
         val icon = kids.firstOrNull { it.name == ICON_NAME }
         val custom = File(customDir, dir.name).takeIf { it.exists() && it.length() > 0 }
@@ -63,7 +65,7 @@ class ModsRepository(private val context: Context, private val prefs: Prefs) {
                 }
             }
         }
-        return ModInfo(dir.name, dir.uri, title, author, desc, modVersion, api, status, detail, cover, dir.modified, dir.name in favorites, customCover = custom != null, managed = manifests.exists(dir.name))
+        return ModInfo(dir.name, dir.uri, title, author, desc, modVersion, api, status, detail, cover, dir.modified, dir.name in favorites, customCover = custom != null, managed = man != null, tags = tags)
     }
 
     /**

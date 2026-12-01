@@ -15,11 +15,12 @@ object MetaFix {
         JSONObject(String(raw!!, Charsets.UTF_8).removePrefix("\uFEFF"))
     }.getOrNull()
 
-    fun build(raw: ByteArray?, folder: String, gameVersion: String): Result {
+    fun build(raw: ByteArray?, folder: String, gameVersion: String, overrides: Map<String, String> = emptyMap()): Result {
         val parsed = parse(raw)
         val created = raw == null
         var repaired = raw != null && parsed == null
         val o = parsed ?: JSONObject()
+        overrides.forEach { (k, v) -> o.put(k, v) }
         fun fill(key: String, value: String) { if (o.optString(key).isBlank()) { o.put(key, value); if (parsed != null) repaired = true } }
         fill("title", folder.replace(Regex("[_-]+"), " ").trim().ifEmpty { folder })
         fill("description", "Installed with FNF Mod Manager")

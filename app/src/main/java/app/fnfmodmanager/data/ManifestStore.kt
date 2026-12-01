@@ -39,5 +39,11 @@ class ManifestStore(context: Context) {
         runCatching { load(java.net.URLDecoder.decode(f.nameWithoutExtension, "UTF-8")) }.getOrNull()
     } ?: emptyList()
 
+    /** After the app itself rewrites one file of an installed mod, so verify does not report the new size as damage. */
+    fun updateEntry(folder: String, path: String, size: Long) {
+        val m = load(folder) ?: return
+        save(m.copy(files = m.files.filter { it.path != path } + Entry(path, size)))
+    }
+
     fun delete(folder: String) { file(folder).delete() }
 }

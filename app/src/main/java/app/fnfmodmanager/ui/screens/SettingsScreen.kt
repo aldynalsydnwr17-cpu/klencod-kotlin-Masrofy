@@ -22,6 +22,9 @@ import app.fnfmodmanager.ui.components.SecondaryButton
 import app.fnfmodmanager.ui.components.StatusChip
 import app.fnfmodmanager.ui.theme.FnfColors
 
+/** Actions and text of the two maintenance cards (save backup, cache). */
+class SettingsTools(val onBackup: () -> Unit, val onRestore: () -> Unit, val onClearCache: () -> Unit, val backupLabel: String)
+
 @Composable
 fun SettingsScreen(
     state: UiState,
@@ -29,6 +32,7 @@ fun SettingsScreen(
     onEditVersion: () -> Unit,
     onRevoke: () -> Unit,
     onAmoled: (Boolean) -> Unit,
+    tools: SettingsTools,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -78,6 +82,29 @@ fun SettingsScreen(
                     SecondaryButton(stringResource(R.string.settings_perm_regrant), onChooseFolder, Modifier.weight(1f), icon = Ic.Folder, height = 46.dp)
                     if (state.modsTree != null) SecondaryButton(stringResource(R.string.settings_perm_revoke), onRevoke, Modifier.weight(1f), icon = Ic.Trash, height = 46.dp)
                 }
+            }
+        }
+        // save-data backup
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.titleSmall, color = FnfColors.Text)
+                Text(stringResource(R.string.backup_body), style = MaterialTheme.typography.bodySmall, color = FnfColors.Muted, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
+                Text(tools.backupLabel, style = MaterialTheme.typography.bodySmall, color = FnfColors.Text, modifier = Modifier.padding(bottom = 10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton(stringResource(R.string.backup_do), tools.onBackup, Modifier.weight(1f), icon = Ic.Download, enabled = state.modsTree != null && !state.toolsBusy, height = 46.dp)
+                    SecondaryButton(stringResource(R.string.backup_restore), tools.onRestore, Modifier.weight(1f), icon = Ic.Refresh, enabled = state.modsTree != null && !state.toolsBusy, height = 46.dp)
+                }
+            }
+        }
+        // cache
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cache_title), style = MaterialTheme.typography.titleSmall, color = FnfColors.Text)
+                Text(stringResource(R.string.cache_body), style = MaterialTheme.typography.bodySmall, color = FnfColors.Muted, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+                SecondaryButton(
+                    stringResource(R.string.cache_do_fmt, android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, state.cacheBytes)),
+                    tools.onClearCache, Modifier.fillMaxWidth(), icon = Ic.Trash, height = 46.dp,
+                )
             }
         }
         item { InfoCard(Ic.Info, stringResource(R.string.settings_help_title), stringResource(R.string.settings_help_body)) }

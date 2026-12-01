@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.fnfmodmanager.R
 import app.fnfmodmanager.data.ModInfo
 import app.fnfmodmanager.data.ModStatus
+import app.fnfmodmanager.data.ModTag
 import app.fnfmodmanager.ui.theme.FnfColors
 
 /** Everything a mod card (and its More menu) can do. Each entry is wired to a real action in the ViewModel. */
@@ -64,6 +65,11 @@ fun ModCard(mod: ModInfo, actions: ModActions, modifier: Modifier = Modifier) {
         Box {
             ModCover(mod.cover, Modifier.fillMaxWidth().aspectRatio(1.9f), corner = 14.dp)
             MoreMenu(mod, actions, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            if (mod.tags.isNotEmpty()) {
+                Row(Modifier.align(Alignment.BottomStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    mod.tags.take(2).forEach { t -> TagPill(stringResource(when (t) { ModTag.SONG -> R.string.tag_song; ModTag.SKIN -> R.string.tag_skin; ModTag.UI -> R.string.tag_ui })) }
+                }
+            }
             ToggleSwitch(mod.enabled, actions.busyFolder == mod.folderName, { actions.onToggle(mod, it) }, Modifier.align(Alignment.TopStart).padding(6.dp))
         }
         Column(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -82,6 +88,15 @@ fun ModCard(mod: ModInfo, actions: ModActions, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+@Composable
+private fun TagPill(text: String) {
+    val shape = RoundedCornerShape(8.dp)
+    Text(
+        text, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1,
+        modifier = Modifier.clip(shape).background(FnfColors.Accent.copy(alpha = 0.85f)).padding(horizontal = 7.dp, vertical = 2.dp),
+    )
 }
 
 /** Enable/disable switch on the cover corner; the thumb carries the transparent power icon. */

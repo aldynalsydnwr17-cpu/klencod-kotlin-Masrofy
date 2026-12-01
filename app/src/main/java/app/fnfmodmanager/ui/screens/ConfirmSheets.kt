@@ -55,3 +55,17 @@ fun VersionEditor(current: String, detected: String?, onSave: (String) -> Unit, 
         }
     }
 }
+
+@Composable
+fun RestoreConfirm(onConfirm: () -> Unit, onCancel: () -> Unit) {
+    FnfSheet(onDismiss = onCancel) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.restore_title), style = MaterialTheme.typography.titleMedium, color = FnfColors.Text)
+            Text(stringResource(R.string.restore_body), style = MaterialTheme.typography.bodyMedium, color = FnfColors.Muted)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AngularButton(stringResource(R.string.restore_do), onConfirm, Modifier.weight(1f))
+                AngularButton(stringResource(R.string.cancel), onCancel, Modifier.weight(1f), primary = false)
+            }
+        }
+    }
+}

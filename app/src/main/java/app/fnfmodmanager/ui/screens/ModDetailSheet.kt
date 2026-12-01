@@ -34,6 +34,7 @@ fun ModDetailSheet(
     onDelete: () -> Unit,
     onChangeCover: () -> Unit,
     onResetCover: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     FnfSheet(onDismiss = onClose) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -52,6 +53,7 @@ fun ModDetailSheet(
                 SecondaryButton(stringResource(R.string.more_change_cover), onChangeCover, Modifier.weight(1f), icon = Ic.FolderPlus, height = 48.dp)
                 if (mod.customCover) SecondaryButton(stringResource(R.string.more_reset_cover), onResetCover, Modifier.weight(1f), icon = Ic.Refresh, height = 48.dp)
             }
+            SecondaryButton(stringResource(R.string.edit_mod), onEdit, Modifier.fillMaxWidth(), icon = Ic.Settings, height = 48.dp)
             if (mod.status == ModStatus.INCOMPATIBLE) {
                 PrimaryButton(stringResource(R.string.detail_repatch_fmt, gameVersion), onRepatch, Modifier.fillMaxWidth(), icon = Ic.Refresh, height = 50.dp)
             }

@@ -42,6 +42,9 @@ object ModScan {
         ownFolder: String,
     ): List<Finding> {
         val out = ArrayList<Finding>()
+        if (src.rootPrefix.isNotEmpty()) {
+            out += Finding(Severity.FIX, "لقيت المود جوه الفولدر «${src.rootPrefix.trimEnd('/')}»، فهنقل محتواه بس لـ mods/$ownFolder وأتجاهل أي ملفات برّاه.")
+        }
         val game = BaseGame.characters(context)
         val base = game.renderTypes.ifEmpty { FALLBACK_BASE }
         val baseScripts = game.scripts.ifEmpty { FALLBACK_SCRIPTS }

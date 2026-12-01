@@ -18,6 +18,8 @@ interface ModSource : Closeable {
     val label: String
     val suggestedFolder: String
     val files: List<SrcFile>
+    /** Folder inside the ZIP / picked folder where the mod really starts ("" or "A/B/"). Everything outside it is ignored. */
+    val rootPrefix: String get() = ""
     fun open(file: SrcFile): InputStream
 }
 
@@ -43,7 +45,7 @@ private fun guessRoot(paths: List<String>): String? {
     if (paths.any { it.substringAfterLast('/') == "pack.json" }) return null // Psych Engine mod
     return paths.mapNotNull { p ->
         val parts = p.split('/')
-        val i = parts.dropLast(1).indexOfFirst { it in MOD_DIRS }
+        val i = parts.dropLast(1).indexOfFirst { it.lowercase() in MOD_DIRS }
         if (i < 0) null else parts.take(i).joinToString("") { "$it/" }
     }.minByOrNull { it.count { c -> c == '/' } }
 }
@@ -74,6 +76,7 @@ class ZipModSource private constructor(
     private val temp: File?,
     override val files: List<SrcFile>,
     override val suggestedFolder: String,
+    override val rootPrefix: String = "",
 ) : ModSource {
 
     override fun open(file: SrcFile): InputStream = zip.getInputStream(file.handle as ZipEntry)
@@ -116,7 +119,7 @@ class ZipModSource private constructor(
                 throw ModFormatException("الملف فيه مسارات مش آمنة، مش هركّبه.")
             }
             val base = prefix.trimEnd('/').substringAfterLast('/').ifEmpty { label.substringBeforeLast('.') }
-            return ZipModSource(label, zip, temp, files, sanitizeFolder(base))
+            return ZipModSource(label, zip, temp, files, sanitizeFolder(base), prefix)
         }
     }
 }
@@ -126,6 +129,7 @@ class TreeModSource private constructor(
     override val label: String,
     override val files: List<SrcFile>,
     override val suggestedFolder: String,
+    override val rootPrefix: String = "",
 ) : ModSource {
 
     override fun open(file: SrcFile): InputStream = fs.openIn(file.handle as Uri)
@@ -150,7 +154,7 @@ class TreeModSource private constructor(
             val files = found.filter { it.first.startsWith(prefix) }.map { SrcFile(it.first.removePrefix(prefix), it.second.size, it.second.uri) }
             val rootName = fs.rootName().ifEmpty { "mod" }
             val base = prefix.trimEnd('/').substringAfterLast('/').ifEmpty { rootName }
-            return TreeModSource(fs, rootName, files, sanitizeFolder(base))
+            return TreeModSource(fs, rootName, files, sanitizeFolder(base), prefix)
         }
     }
 }

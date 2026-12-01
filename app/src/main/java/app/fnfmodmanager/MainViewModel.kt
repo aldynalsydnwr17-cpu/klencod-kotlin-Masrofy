@@ -8,7 +8,10 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.fnfmodmanager.data.CacheCleaner
+import app.fnfmodmanager.data.ModEditor
 import app.fnfmodmanager.data.ModToggle
+import app.fnfmodmanager.data.SaveBackup
 import app.fnfmodmanager.data.ActivityItem
 import app.fnfmodmanager.data.ConflictMode
 import app.fnfmodmanager.data.NotManagedException
@@ -64,6 +67,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Looks at the phone: is the game installed, and which version does it report? */
     fun refreshGame() {
+        refreshTools()
         val ver = runCatching {
             ctx.packageManager.getPackageInfo(Prefs.GAME_PACKAGE, 0).versionName ?: ""
         }.getOrNull()
@@ -158,6 +162,90 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         toast(ctx.getString(R.string.toast_version_saved))
         rescan()
     }
+
+    // ------------------------------------------------------------------ edit mod, save backup, cache
+    private val saves by lazy { SaveBackup(ctx) }
+    private val editor by lazy { ModEditor(ctx) }
+    private fun fmtTime(t: Long) = java.text.SimpleDateFormat("d/M HH:mm", java.util.Locale.getDefault()).format(java.util.Date(t))
+
+    fun refreshTools() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cache = runCatching { CacheCleaner.size(ctx) }.getOrDefault(0L)
+            val last = runCatching { saves.list().firstOrNull() }.getOrNull()
+            _ui.update { it.copy(cacheBytes = cache, lastBackupTime = last?.time ?: 0L, backupFiles = last?.files ?: 0) }
+        }
+    }
+
+    fun startEdit(mod: ModInfo) = _ui.update { it.copy(editing = mod.folderName, editIcon = null) }
+    fun cancelEdit() = _ui.update { it.copy(editing = null, editIcon = null) }
+
+    fun pickEditIcon(uri: Uri) {
+        viewModelScope.launch {
+            val png = withContext(Dispatchers.IO) { editor.iconFromImage(uri) }
+            if (png == null) toast(ctx.getString(R.string.edit_bad_image), ToastKind.ERROR) else _ui.update { it.copy(editIcon = png) }
+        }
+    }
+
+    fun saveEdit(title: String, description: String) {
+        val s = _ui.value
+        val tree = s.modsTree ?: return
+        val mod = s.mods.firstOrNull { it.folderName == s.editing } ?: return
+        val icon = s.editIcon
+        _ui.update { it.copy(editing = null, editIcon = null) }
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { editor.save(tree, mod, title, description, icon) } }
+            r.onSuccess {
+                if (icon != null) repo.clearCustomCover(mod.folderName) // the new icon is the cover now
+                java.io.File(ctx.filesDir, "covers/${mod.folderName}.png").delete()
+                toast(ctx.getString(R.string.edit_saved, title.ifBlank { mod.title })); log("عدّلت بيانات " + mod.title, true)
+            }.onFailure { toast(ctx.getString(R.string.edit_failed, it.message ?: ""), ToastKind.ERROR) }
+            rescan()
+        }
+    }
+
+    private fun toolsRun(block: suspend (Uri) -> String) {
+        val tree = _ui.value.modsTree ?: run { toast(ctx.getString(R.string.toast_choose_folder), ToastKind.ERROR); return }
+        if (_ui.value.toolsBusy) return
+        _ui.update { it.copy(toolsBusy = true) }
+        viewModelScope.launch {
+            val r = runCatching { block(tree) }
+            _ui.update { it.copy(toolsBusy = false) }
+            r.onSuccess { toast(it) }.onFailure {
+                toast(if (it.message == "NO_SAVE") ctx.getString(R.string.backup_not_found) else ctx.getString(R.string.backup_failed, it.message ?: ""), ToastKind.ERROR)
+            }
+            refreshTools()
+        }
+    }
+
+    fun backupSave() = toolsRun { tree -> withContext(Dispatchers.IO) { ctx.getString(R.string.backup_done_fmt, saves.backup(tree).files) } }
+
+    fun askRestore() {
+        if (saves.list().isEmpty()) toast(ctx.getString(R.string.backup_none), ToastKind.INFO) else _ui.update { it.copy(confirmRestore = true) }
+    }
+
+    fun cancelRestore() = _ui.update { it.copy(confirmRestore = false) }
+
+    fun restoreSave() {
+        _ui.update { it.copy(confirmRestore = false) }
+        toolsRun { tree ->
+            withContext(Dispatchers.IO) {
+                val b = saves.list().firstOrNull() ?: throw java.io.IOException(ctx.getString(R.string.backup_none))
+                ctx.getString(R.string.backup_restored_fmt, saves.restore(tree, b))
+            }
+        }
+    }
+
+    fun clearCache() {
+        val st = _ui.value.install
+        if (st is InstallUi.Running || st is InstallUi.Preparing) { toast(ctx.getString(R.string.cache_busy), ToastKind.INFO); return }
+        viewModelScope.launch {
+            val freed = withContext(Dispatchers.IO) { runCatching { CacheCleaner.clear(ctx) }.getOrDefault(0L) }
+            toast(ctx.getString(R.string.cache_cleared_fmt, android.text.format.Formatter.formatShortFileSize(ctx, freed)))
+            refreshTools()
+        }
+    }
+
+    fun backupLabel(): String = _ui.value.let { if (it.lastBackupTime == 0L) ctx.getString(R.string.backup_none) else ctx.getString(R.string.backup_last_fmt, fmtTime(it.lastBackupTime), it.backupFiles) }
 
     fun setEnabled(mod: ModInfo, enable: Boolean) {
         val tree = _ui.value.modsTree ?: return

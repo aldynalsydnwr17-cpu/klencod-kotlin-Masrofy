@@ -39,6 +39,8 @@ data class ModInfo(
     val managed: Boolean = false,
     /** False while the mod folder sits in disabled_mods/ (the game does not load it). */
     val enabled: Boolean = true,
+    /** Auto badges (new song / skin / UI tweak), taken from the files the app installed. */
+    val tags: List<ModTag> = emptyList(),
 )
 
 data class ActivityItem(val time: Long, val text: String, val ok: Boolean)
@@ -128,6 +130,13 @@ data class UiState(
     val verifying: Boolean = false,
     /** Folder of the mod being moved between mods/ and disabled_mods/. */
     val toggling: String? = null,
+    val editing: String? = null,
+    val editIcon: ByteArray? = null,
+    val confirmRestore: Boolean = false,
+    val lastBackupTime: Long = 0L,
+    val backupFiles: Int = 0,
+    val cacheBytes: Long = 0L,
+    val toolsBusy: Boolean = false,
 ) {
     val detail: ModInfo? get() = detailName?.let { n -> mods.firstOrNull { it.folderName == n } }
 

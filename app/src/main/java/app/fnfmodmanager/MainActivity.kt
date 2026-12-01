@@ -27,6 +27,9 @@ class MainActivity : ComponentActivity() {
     private val coverPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.setCover(uri)
     }
+    private val iconPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.pickEditIcon(uri)
+    }
     private val modsFolderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.setModsTree(uri)
     }
@@ -59,6 +62,7 @@ class MainActivity : ComponentActivity() {
             sourceFolder = { sourceFolderPicker.launch(null) },
             modsFolder = { modsFolderPicker.launch(null) },
             cover = { coverPicker.launch(arrayOf("image/*")) },
+            icon = { iconPicker.launch(arrayOf("image/*")) },
         )
         if (savedInstanceState == null) handleIncoming(intent)
         setContent {

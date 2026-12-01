@@ -32,7 +32,7 @@ import app.fnfmodmanager.ui.screens.ModDetailSheet
 import app.fnfmodmanager.ui.screens.SettingsScreen
 import app.fnfmodmanager.ui.screens.VersionEditor
 
-class Pickers(val zip: () -> Unit, val sourceFolder: () -> Unit, val modsFolder: () -> Unit, val cover: () -> Unit)
+class Pickers(val zip: () -> Unit, val sourceFolder: () -> Unit, val modsFolder: () -> Unit, val cover: () -> Unit, val icon: () -> Unit)
 
 @Composable
 fun FnfApp(vm: MainViewModel, pickers: Pickers) {
@@ -83,6 +83,7 @@ fun FnfApp(vm: MainViewModel, pickers: Pickers) {
                     Tab.SETTINGS -> SettingsScreen(
                         state, pickers.modsFolder, onEditVersion = { vm.editVersion(true) },
                         onRevoke = vm::revokeTree, onAmoled = vm::setAmoled,
+                        tools = SettingsTools(vm::backupSave, vm::askRestore, vm::clearCache, vm.backupLabel()),
                     )
                 }
             }
@@ -112,8 +113,13 @@ fun FnfApp(vm: MainViewModel, pickers: Pickers) {
                 onDelete = { vm.askDelete(m) },
                 onChangeCover = { vm.startCoverPick(m); pickers.cover() },
                 onResetCover = { vm.resetCover(m) },
+                onEdit = { vm.startEdit(m) },
             )
         }
+        state.mods.firstOrNull { it.folderName == state.editing }?.let { m ->
+            EditModSheet(m, state.editIcon, pickers.icon, vm::saveEdit, vm::cancelEdit)
+        }
+        if (state.confirmRestore) RestoreConfirm(vm::restoreSave, vm::cancelRestore)
         state.confirmDelete?.let { DeleteConfirm(it, vm::deleteConfirmed, vm::cancelDelete) }
         if (state.editVersion) VersionEditor(state.gameVersion, state.gameInstalledVersion, vm::setGameVersion) { vm.editVersion(false) }
         VerifySheet(state.verifying, state.verify, vm::dismissVerify)

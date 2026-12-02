@@ -143,19 +143,7 @@ data class UiState(
     val updateProgress: Float? = null,
     val updateFile: java.io.File? = null,
 )
-
-/** State of the GameBanana browser tab. */
-data class Explore(
-    val query: String = "",
-    val items: List<GameBanana.Mod> = emptyList(),
-    val page: Int = 0,
-    val end: Boolean = false,
-    val loading: Boolean = false,
-    val popular: Boolean = true,
-    val error: String? = null,
-    val busyId: Long? = null,
-    val progress: Float = 0f,
-) {
+ {
     val detail: ModInfo? get() = detailName?.let { n -> mods.firstOrNull { it.folderName == n } }
 
     fun count(status: ModStatus) = mods.count { it.status == status }
@@ -180,3 +168,16 @@ data class Explore(
         }
     }
 }
+
+/** State of the GameBanana browser tab. */
+data class Explore(
+    val query: String = "",
+    val items: List<GameBanana.Mod> = emptyList(),
+    val page: Int = 0,
+    val end: Boolean = false,
+    val loading: Boolean = false,
+    val popular: Boolean = true,
+    val error: String? = null,
+    val busyId: Long? = null,
+    val progress: Float = 0f,
+)

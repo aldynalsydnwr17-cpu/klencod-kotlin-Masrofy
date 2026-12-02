@@ -88,10 +88,15 @@ class SafFs(private val cr: ContentResolver, val tree: Uri) {
         null
     }
 
-    fun openIn(uri: Uri): InputStream = cr.openInputStream(uri) ?: error("cannot open $uri")
+    fun openIn(uri: Uri): InputStream = (cr.openInputStream(uri) ?: error("cannot open $uri")).buffered(BUF)
 
     /** mode "w" for a new file, "wt" to truncate an existing one. */
-    fun openOut(uri: Uri, mode: String = "w"): OutputStream = cr.openOutputStream(uri, mode) ?: error("cannot write $uri")
+    fun openOut(uri: Uri, mode: String = "w"): OutputStream = (cr.openOutputStream(uri, mode) ?: error("cannot write $uri")).buffered(BUF)
 
     fun readBytes(uri: Uri): ByteArray = openIn(uri).use { it.readBytes() }
+
+    companion object {
+        /** One big buffer per stream: SAF calls cross a process boundary, so fewer, larger reads and writes are much faster. */
+        const val BUF = 256 * 1024
+    }
 }

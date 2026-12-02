@@ -98,7 +98,7 @@ class ZipModSource private constructor(
                     }
                 } catch (e: Exception) {
                     val f = File(context.cacheDir, "import_${System.nanoTime()}.zip")
-                    context.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                    context.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o, SafFs.BUF) } }
                     temp = f
                     ZipFile(f)
                 }

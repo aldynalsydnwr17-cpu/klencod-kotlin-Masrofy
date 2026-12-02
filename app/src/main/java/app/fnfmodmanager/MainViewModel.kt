@@ -9,6 +9,9 @@ import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.fnfmodmanager.data.CacheCleaner
+import app.fnfmodmanager.data.Explore
+import app.fnfmodmanager.data.GameBanana
+import app.fnfmodmanager.data.Updater
 import app.fnfmodmanager.data.ModEditor
 import app.fnfmodmanager.data.ModToggle
 import app.fnfmodmanager.data.SaveBackup
@@ -63,6 +66,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         refreshGame()
         rescan()
+        checkUpdate()
     }
 
     /** Looks at the phone: is the game installed, and which version does it report? */
@@ -161,6 +165,83 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(gameVersion = v, editVersion = false) }
         toast(ctx.getString(R.string.toast_version_saved))
         rescan()
+    }
+
+    // ------------------------------------------------------------------ permission guide, GameBanana, updates
+    fun showPermGuide(show: Boolean) = _ui.update { it.copy(permGuide = show) }
+
+    private var exploreGen = 0
+
+    fun exploreSearch(q: String) {
+        exploreGen++
+        _ui.update { it.copy(explore = Explore(query = q)) }
+        exploreLoad()
+    }
+
+    fun exploreLoad() {
+        val e = _ui.value.explore
+        if (e.loading || e.end) return
+        val gen = exploreGen
+        val page = e.page + 1
+        _ui.update { it.copy(explore = it.explore.copy(loading = true, error = null)) }
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { GameBanana.list(page, e.query) } }
+            if (gen != exploreGen) return@launch
+            _ui.update { s ->
+                val ex = s.explore
+                s.copy(explore = r.fold(
+                    { p -> ex.copy(loading = false, items = ex.items + p.mods, page = page, end = p.mods.isEmpty(), popular = p.popular) },
+                    { ex.copy(loading = false, error = it.message ?: it.javaClass.simpleName) },
+                ))
+            }
+        }
+    }
+
+    fun exploreInstall(mod: GameBanana.Mod) {
+        val s = _ui.value
+        if (s.explore.busyId != null) return
+        if (s.modsTree == null) { toast(ctx.getString(R.string.toast_choose_folder), ToastKind.ERROR); return }
+        _ui.update { it.copy(explore = it.explore.copy(busyId = mod.id, progress = 0f)) }
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val files = GameBanana.files(mod.id)
+                    if (files.isEmpty()) throw java.io.IOException(ctx.getString(R.string.gb_no_files))
+                    val zip = files.firstOrNull { it.name.endsWith(".zip", true) }
+                        ?: throw java.io.IOException(ctx.getString(R.string.gb_not_zip, files.first().name))
+                    GameBanana.download(ctx, zip) { p -> _ui.update { it.copy(explore = it.explore.copy(progress = p)) } }
+                }
+            }
+            _ui.update { it.copy(explore = it.explore.copy(busyId = null, progress = 0f)) }
+            r.onSuccess { openExternalZip(Uri.fromFile(it)) }
+                .onFailure { toast(ctx.getString(R.string.gb_failed, it.message ?: ""), ToastKind.ERROR) }
+        }
+    }
+
+    private fun checkUpdate() {
+        viewModelScope.launch {
+            val o = withContext(Dispatchers.IO) { runCatching { Updater.check(ctx) }.getOrNull() }
+            if (o != null) _ui.update { it.copy(update = o) }
+        }
+    }
+
+    fun dismissUpdate() = _ui.update { it.copy(update = null, updateProgress = null) }
+
+    fun applyUpdate() {
+        val o = _ui.value.update ?: return
+        if (_ui.value.updateProgress != null) return
+        viewModelScope.launch {
+            val ready = _ui.value.updateFile?.takeIf { it.exists() && it.name.contains("-${o.build}.") }
+            _ui.update { it.copy(updateProgress = 0f) }
+            val r = withContext(Dispatchers.IO) {
+                runCatching { ready ?: Updater.download(ctx, o) { p -> _ui.update { it.copy(updateProgress = p) } } }
+            }
+            _ui.update { it.copy(updateProgress = null) }
+            r.onSuccess { f ->
+                _ui.update { it.copy(updateFile = f) }
+                if (Updater.install(ctx, f)) _ui.update { it.copy(update = null) } else toast(ctx.getString(R.string.update_allow), ToastKind.INFO)
+            }.onFailure { toast(ctx.getString(R.string.update_failed, it.message ?: ""), ToastKind.ERROR) }
+        }
     }
 
     // ------------------------------------------------------------------ edit mod, save backup, cache

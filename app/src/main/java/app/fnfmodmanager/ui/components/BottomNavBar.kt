@@ -26,6 +26,7 @@ import app.fnfmodmanager.ui.theme.FnfColors
 enum class Tab(val label: Int, val icon: IconPair) {
     HOME(R.string.tab_home, Ic.Home),
     LIBRARY(R.string.tab_library, Ic.Library),
+    EXPLORE(R.string.tab_explore, Ic.Compass),
     IMPORT(R.string.tab_import, Ic.Download),
     SETTINGS(R.string.tab_settings, Ic.Settings),
 }

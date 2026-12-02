@@ -139,7 +139,7 @@ class Installer(private val context: Context) {
             val totalBytes = toCopy.sumOf { maxOf(it.size, 0L) }
             var bytesDone = 0L
             var lastEmit = 0L
-            val buf = ByteArray(64 * 1024)
+            val buf = ByteArray(SafFs.BUF)
 
             for ((index, f) in toCopy.withIndex()) {
                 coroutineContext.ensureActive()

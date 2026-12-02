@@ -30,12 +30,15 @@ import app.fnfmodmanager.ui.screens.InstallSheet
 import app.fnfmodmanager.ui.screens.LibraryScreen
 import app.fnfmodmanager.ui.screens.ModDetailSheet
 import app.fnfmodmanager.ui.screens.SettingsScreen
+import app.fnfmodmanager.ui.screens.ExploreScreen
+import app.fnfmodmanager.ui.screens.PermissionGuide
+import app.fnfmodmanager.ui.screens.UpdateSheet
 import app.fnfmodmanager.ui.screens.SettingsTools
 import app.fnfmodmanager.ui.screens.EditModSheet
 import app.fnfmodmanager.ui.screens.RestoreConfirm
 import app.fnfmodmanager.ui.screens.VersionEditor
 
-class Pickers(val zip: () -> Unit, val sourceFolder: () -> Unit, val modsFolder: () -> Unit, val cover: () -> Unit, val icon: () -> Unit)
+class Pickers(val zip: () -> Unit, val sourceFolder: () -> Unit, val modsFolder: () -> Unit, val modsFolderNow: () -> Unit, val cover: () -> Unit, val icon: () -> Unit)
 
 @Composable
 fun FnfApp(vm: MainViewModel, pickers: Pickers) {
@@ -81,6 +84,7 @@ fun FnfApp(vm: MainViewModel, pickers: Pickers) {
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     Tab.HOME -> HomeScreen(state, player, home, modActions)
+                    Tab.EXPLORE -> ExploreScreen(state.explore, state.modsTree != null, vm::exploreSearch, vm::exploreLoad, vm::exploreInstall)
                     Tab.IMPORT -> ImportScreen(state, onImport = { chooser = true }, onChooseFolder = pickers.modsFolder)
                     Tab.LIBRARY -> LibraryScreen(state, vm::setQuery, vm::setFilter, vm::setSort, vm::rescan, { chooser = true }, modActions)
                     Tab.SETTINGS -> SettingsScreen(
@@ -122,6 +126,8 @@ fun FnfApp(vm: MainViewModel, pickers: Pickers) {
         state.mods.firstOrNull { it.folderName == state.editing }?.let { m ->
             EditModSheet(m, state.editIcon, pickers.icon, vm::saveEdit, vm::cancelEdit)
         }
+        if (state.permGuide) PermissionGuide(onGo = { vm.showPermGuide(false); pickers.modsFolderNow() }, onClose = { vm.showPermGuide(false) })
+        state.update?.let { UpdateSheet(it, state.updateProgress, vm::applyUpdate, vm::dismissUpdate) }
         if (state.confirmRestore) RestoreConfirm(vm::restoreSave, vm::cancelRestore)
         state.confirmDelete?.let { DeleteConfirm(it, vm::deleteConfirmed, vm::cancelDelete) }
         if (state.editVersion) VersionEditor(state.gameVersion, state.gameInstalledVersion, vm::setGameVersion) { vm.editVersion(false) }

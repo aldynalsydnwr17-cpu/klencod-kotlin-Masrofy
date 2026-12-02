@@ -2,7 +2,10 @@ package app.fnfmodmanager
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
+import app.fnfmodmanager.data.Prefs
 import androidx.core.content.IntentCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -34,6 +37,11 @@ class MainActivity : ComponentActivity() {
         if (uri != null) vm.setModsTree(uri)
     }
 
+    /** Opens the picker already inside Android/data/<game>/files, so the user only has to confirm. Ignored by Android if the folder is not offered. */
+    private fun gameFolderHint(): Uri = DocumentsContract.buildDocumentUri(
+        "com.android.externalstorage.documents", "primary:Android/data/${Prefs.GAME_PACKAGE}/files",
+    )
+
     /** "Open with" / "Share to": a ZIP coming from the browser or a file manager. */
     private fun handleIncoming(i: Intent?) {
         val uri = when (i?.action) {
@@ -60,7 +68,8 @@ class MainActivity : ComponentActivity() {
         val pickers = Pickers(
             zip = { zipPicker.launch(arrayOf("*/*")) },
             sourceFolder = { sourceFolderPicker.launch(null) },
-            modsFolder = { modsFolderPicker.launch(null) },
+            modsFolder = { if (Build.VERSION.SDK_INT >= 33) vm.showPermGuide(true) else modsFolderPicker.launch(gameFolderHint()) },
+            modsFolderNow = { modsFolderPicker.launch(gameFolderHint()) },
             cover = { coverPicker.launch(arrayOf("image/*")) },
             icon = { iconPicker.launch(arrayOf("image/*")) },
         )

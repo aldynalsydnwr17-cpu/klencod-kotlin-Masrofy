@@ -32,7 +32,7 @@ jobs:
       - name: Build debug APK
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon 2>&1 | tee build.log
+          gradle assembleDebug -PbuildNumber=${{ github.run_number }} --no-daemon 2>&1 | tee build.log
 
       - name: Name the APK
         run: cp app/build/outputs/apk/debug/app-debug.apk FNF-Mod-Manager.apk

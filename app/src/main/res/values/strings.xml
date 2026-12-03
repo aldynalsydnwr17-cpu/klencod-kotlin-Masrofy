@@ -232,4 +232,19 @@
     <string name="update_later">بعدين</string>
     <string name="update_allow">فعّل «التثبيت من هذا التطبيق» في الشاشة اللي فتحت، وارجع واضغط تحديث تاني.</string>
     <string name="update_failed">فشل التحديث: %1$s</string>
+    <string name="more_export">تصدير ZIP للمشاركة</string>
+    <string name="log_exported_fmt">صدّرت %1$s كملف ZIP</string>
+    <string name="export_failed">فشل التصدير: %1$s</string>
+    <string name="dl_cancel">إلغاء</string>
+    <string name="dl_preparing">جاري التجهيز…</string>
+    <string name="dl_cancelled">اتلغى التحميل واتمسح الملف المؤقت.</string>
+    <string name="errlog_title">سجل أخطاء التركيب</string>
+    <string name="errlog_empty">مفيش أخطاء متسجلة.</string>
+    <string name="errlog_copy">نسخ الخطأ</string>
+    <string name="errlog_copied">اتنسخ سجل الأخطاء</string>
+    <string name="stat_installed_label">مود مثبّت</string>
+    <string name="stat_enabled_fmt">منهم %1$d مفعّل</string>
+    <string name="stat_size_label">المساحة الكلية</string>
+    <string name="dual_max">الحد الأقصى مودين، هركّب أول اتنين.</string>
+    <string name="dual_next">اتركّب، جاري المود التالي…</string>
 </resources>

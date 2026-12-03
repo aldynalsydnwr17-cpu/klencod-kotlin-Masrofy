@@ -64,6 +64,7 @@ fun FnfApp(vm: MainViewModel, pickers: Pickers) {
         onVerify = vm::verify,
         onDelete = vm::askDelete,
         onToggle = vm::setEnabled,
+        onExport = vm::exportMod,
         busyFolder = state.toggling,
     )
     val home = HomeActions(
@@ -84,13 +85,13 @@ fun FnfApp(vm: MainViewModel, pickers: Pickers) {
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     Tab.HOME -> HomeScreen(state, player, home, modActions)
-                    Tab.EXPLORE -> ExploreScreen(state.explore, state.modsTree != null, vm::exploreSearch, vm::exploreLoad, vm::exploreInstall)
+                    Tab.EXPLORE -> ExploreScreen(state.explore, state.modsTree != null, vm::exploreSearch, vm::exploreLoad, vm::exploreInstall, vm::exploreCancel)
                     Tab.IMPORT -> ImportScreen(state, onImport = { chooser = true }, onChooseFolder = pickers.modsFolder)
                     Tab.LIBRARY -> LibraryScreen(state, vm::setQuery, vm::setFilter, vm::setSort, vm::rescan, { chooser = true }, modActions)
                     Tab.SETTINGS -> SettingsScreen(
                         state, pickers.modsFolder, onEditVersion = { vm.editVersion(true) },
                         onRevoke = vm::revokeTree, onAmoled = vm::setAmoled,
-                        tools = SettingsTools(vm::backupSave, vm::askRestore, vm::clearCache, vm.backupLabel()),
+                        tools = SettingsTools(vm::backupSave, vm::askRestore, vm::clearCache, vm.backupLabel(), vm::copyErrors),
                     )
                 }
             }

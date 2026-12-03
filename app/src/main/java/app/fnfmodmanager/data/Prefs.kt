@@ -45,6 +45,21 @@ class Prefs(context: Context) {
             sp.edit().putString("activity", arr.toString()).apply()
         }
 
+    /** Last install/download/export errors with their full text, for the error log in Settings. */
+    var errors: List<ActivityItem>
+        get() {
+            val raw = sp.getString("errors", null) ?: return emptyList()
+            return runCatching {
+                val arr = JSONArray(raw)
+                (0 until arr.length()).map { val o = arr.getJSONObject(it); ActivityItem(o.getLong("t"), o.getString("x"), false) }
+            }.getOrDefault(emptyList())
+        }
+        set(v) {
+            val arr = JSONArray()
+            v.take(10).forEach { arr.put(JSONObject().put("t", it.time).put("x", it.text)) }
+            sp.edit().putString("errors", arr.toString()).apply()
+        }
+
     companion object {
         const val DEFAULT_VERSION = "0.8.8"
         const val GAME_PACKAGE = "me.funkin.fnf"

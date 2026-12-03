@@ -54,6 +54,7 @@ data class ModActions(
     val onVerify: (ModInfo) -> Unit,
     val onDelete: (ModInfo) -> Unit,
     val onToggle: (ModInfo, Boolean) -> Unit = { _, _ -> },
+    val onExport: (ModInfo) -> Unit = {},
     /** Folder whose switch is busy (being moved). */
     val busyFolder: String? = null,
 )
@@ -140,6 +141,7 @@ private fun MoreMenu(mod: ModInfo, actions: ModActions, modifier: Modifier = Mod
             item(R.string.more_change_cover, Ic.FolderPlus) { actions.onChangeCover(mod) }
             if (mod.customCover) item(R.string.more_reset_cover, Ic.Refresh) { actions.onResetCover(mod) }
             if (mod.status == ModStatus.INCOMPATIBLE) item(R.string.more_repatch, Ic.Refresh) { actions.onRepatch(mod) }
+            item(R.string.more_export, Ic.ExportZip) { actions.onExport(mod) }
             item(R.string.more_verify, Ic.Check) { actions.onVerify(mod) }
             item(R.string.more_uninstall, Ic.Trash) { actions.onDelete(mod) }
         }

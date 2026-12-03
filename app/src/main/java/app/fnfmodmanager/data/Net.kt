@@ -6,8 +6,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object Net {
-    /** Streams [url] into [out] with a big buffer; reports 0..1 at most every 150 ms. Deletes the partial file on failure. */
-    fun download(url: String, out: File, expected: Long, onProgress: (Float) -> Unit) {
+    class DownloadCancelled : IOException("cancelled")
+
+    /**
+     * Streams [url] into [out] with a big buffer; reports (bytes done, total or 0 if unknown) at most every 150 ms.
+     * [cancelled] is polled on every chunk. The partial file is deleted on any failure, including a cancel.
+     */
+    fun download(url: String, out: File, expected: Long, cancelled: () -> Boolean = { false }, onProgress: (Long, Long) -> Unit) {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = true
             setRequestProperty("User-Agent", "FNFModManager/1.0 (Android)")
@@ -18,17 +23,20 @@ object Net {
             var done = 0L
             var last = 0L
             val buf = ByteArray(SafFs.BUF)
+            onProgress(0L, total)
             c.inputStream.buffered(SafFs.BUF).use { i ->
                 out.outputStream().buffered(SafFs.BUF).use { o ->
                     while (true) {
+                        if (cancelled()) throw DownloadCancelled()
                         val n = i.read(buf)
                         if (n < 0) break
                         o.write(buf, 0, n); done += n
                         val now = System.currentTimeMillis()
-                        if (total > 0 && now - last > 150) { last = now; onProgress((done.toFloat() / total).coerceIn(0f, 1f)) }
+                        if (now - last > 150) { last = now; onProgress(done, total) }
                     }
                 }
             }
+            onProgress(done, total)
             if (total > 0 && done != total) throw IOException("التحميل ناقص ($done من $total بايت)")
         } catch (e: Exception) {
             out.delete(); throw e

@@ -17,6 +17,7 @@ import app.fnfmodmanager.R
 import app.fnfmodmanager.data.Updater
 import app.fnfmodmanager.ui.components.AngularButton
 import app.fnfmodmanager.ui.components.FnfSheet
+import app.fnfmodmanager.ui.components.NeonBar
 import app.fnfmodmanager.ui.theme.FnfColors
 
 /** Android 13+: tells the user which button to press on the system's folder screen. */
@@ -45,7 +46,7 @@ fun UpdateSheet(offer: Updater.Offer, progress: Float?, onUpdate: () -> Unit, on
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleMedium, color = FnfColors.Text)
             Text(stringResource(R.string.update_body, offer.build, size), style = MaterialTheme.typography.bodyMedium, color = FnfColors.Muted)
-            if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth(), color = FnfColors.Accent, trackColor = FnfColors.Surface)
+            if (progress != null) NeonBar(progress)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AngularButton(stringResource(R.string.update_now), onUpdate, Modifier.weight(1f), enabled = progress == null)
                 AngularButton(stringResource(R.string.update_later), onLater, Modifier.weight(1f), primary = false, enabled = progress == null)

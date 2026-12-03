@@ -21,8 +21,8 @@ import app.fnfmodmanager.ui.theme.FnfTheme
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
 
-    private val zipPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.pickZip(uri)
+    private val zipPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) vm.pickZips(uris)
     }
     private val sourceFolderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.pickSourceFolder(uri)

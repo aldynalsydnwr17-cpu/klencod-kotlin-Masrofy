@@ -10,6 +10,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.fnfmodmanager.data.CacheCleaner
 import app.fnfmodmanager.data.Explore
+import app.fnfmodmanager.data.ModExporter
+import app.fnfmodmanager.data.ModStats
+import app.fnfmodmanager.data.Net
 import app.fnfmodmanager.data.GameBanana
 import app.fnfmodmanager.data.Updater
 import app.fnfmodmanager.data.ModEditor
@@ -67,6 +70,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshGame()
         rescan()
         checkUpdate()
+        _ui.update { it.copy(errors = prefs.errors) }
     }
 
     /** Looks at the phone: is the game installed, and which version does it report? */
@@ -197,11 +201,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val dlCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Stops the running download; the partial file is deleted by the download loop itself. */
+    fun exploreCancel() = dlCancel.set(true)
+
     fun exploreInstall(mod: GameBanana.Mod) {
         val s = _ui.value
         if (s.explore.busyId != null) return
         if (s.modsTree == null) { toast(ctx.getString(R.string.toast_choose_folder), ToastKind.ERROR); return }
-        _ui.update { it.copy(explore = it.explore.copy(busyId = mod.id, progress = 0f)) }
+        dlCancel.set(false)
+        _ui.update { it.copy(explore = it.explore.copy(busyId = mod.id, done = 0L, total = 0L)) }
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
@@ -209,12 +219,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (files.isEmpty()) throw java.io.IOException(ctx.getString(R.string.gb_no_files))
                     val zip = files.firstOrNull { it.name.endsWith(".zip", true) }
                         ?: throw java.io.IOException(ctx.getString(R.string.gb_not_zip, files.first().name))
-                    GameBanana.download(ctx, zip) { p -> _ui.update { it.copy(explore = it.explore.copy(progress = p)) } }
+                    if (dlCancel.get()) throw Net.DownloadCancelled()
+                    GameBanana.download(ctx, zip, { dlCancel.get() }) { d, t -> _ui.update { it.copy(explore = it.explore.copy(done = d, total = t)) } }
                 }
             }
-            _ui.update { it.copy(explore = it.explore.copy(busyId = null, progress = 0f)) }
+            _ui.update { it.copy(explore = it.explore.copy(busyId = null, done = 0L, total = 0L)) }
             r.onSuccess { openExternalZip(Uri.fromFile(it)) }
-                .onFailure { toast(ctx.getString(R.string.gb_failed, it.message ?: ""), ToastKind.ERROR) }
+                .onFailure {
+                    if (it is Net.DownloadCancelled) toast(ctx.getString(R.string.dl_cancelled), ToastKind.INFO)
+                    else { logError(mod.name, it.message); toast(ctx.getString(R.string.gb_failed, it.message ?: ""), ToastKind.ERROR) }
+                }
+        }
+    }
+
+    private fun logError(where: String, msg: String?) {
+        val list = (listOf(ActivityItem(System.currentTimeMillis(), "$where: ${msg ?: "?"}", false)) + prefs.errors).take(10)
+        prefs.errors = list
+        _ui.update { it.copy(errors = list) }
+    }
+
+    fun copyErrors() {
+        val fmt = java.text.SimpleDateFormat("d/M HH:mm", java.util.Locale.US)
+        val text = _ui.value.errors.joinToString("\n") { "[" + fmt.format(java.util.Date(it.time)) + "] " + it.text }
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("errors", text))
+        toast(ctx.getString(R.string.errlog_copied))
+    }
+
+    fun exportMod(mod: ModInfo) {
+        val tree = _ui.value.modsTree ?: return
+        if (_ui.value.toggling != null) return
+        _ui.update { it.copy(toggling = mod.folderName) } // same busy spinner as the enable switch
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { ModExporter(ctx).export(tree, mod, _ui.value.gameVersion) } }
+            _ui.update { it.copy(toggling = null) }
+            r.onSuccess { ModExporter.share(ctx, it); log(ctx.getString(R.string.log_exported_fmt, mod.title), true) }
+                .onFailure { logError(mod.title, it.message); toast(ctx.getString(R.string.export_failed, it.message ?: ""), ToastKind.ERROR) }
         }
     }
 
@@ -240,7 +280,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             r.onSuccess { f ->
                 _ui.update { it.copy(updateFile = f) }
                 if (Updater.install(ctx, f)) _ui.update { it.copy(update = null) } else toast(ctx.getString(R.string.update_allow), ToastKind.INFO)
-            }.onFailure { toast(ctx.getString(R.string.update_failed, it.message ?: ""), ToastKind.ERROR) }
+            }.onFailure { logError("update", it.message); toast(ctx.getString(R.string.update_failed, it.message ?: ""), ToastKind.ERROR) }
         }
     }
 
@@ -357,10 +397,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 list to (if (name == "mods" || name.isEmpty()) "mods" else "$name / mods")
             }
             _ui.update { it.copy(mods = mods, modsPathLabel = label, loading = false, gamePath = treePath(tree)) }
+            val bytes = withContext(Dispatchers.IO) { runCatching { ModStats.totalBytes(ctx, tree, mods) }.getOrDefault(0L) }
+            _ui.update { it.copy(statsBytes = bytes) }
         }
     }
 
     // ------------------------------------------------------------------ install flow
+    private val zipQueue = ArrayDeque<Uri>()
+
+    /** Up to two ZIPs picked together: installed one after the other (never both open at once, so memory stays flat). */
+    fun pickZips(uris: List<Uri>) {
+        if (uris.size > 2) toast(ctx.getString(R.string.dual_max), ToastKind.INFO)
+        val pick = uris.take(2)
+        zipQueue.clear()
+        if (pick.size == 1) { pickZip(pick[0]); return }
+        zipQueue.addAll(pick.drop(1))
+        prepareSource(isZip = true, auto = true) { ZipModSource.open(ctx, pick[0]) }
+    }
+
+    private fun nextQueued() {
+        val u = zipQueue.removeFirstOrNull() ?: return
+        prepareSource(isZip = true, auto = true) { ZipModSource.open(ctx, u) }
+    }
+
     fun pickZip(uri: Uri) = prepareSource(isZip = true) { ZipModSource.open(ctx, uri) }
 
     /** ZIP opened from outside the app (browser, file manager): prepared and installed straight away when nothing needs a decision. */
@@ -382,9 +441,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (auto && s.modsTree != null && !prepared.exists && s.gameVersion.isNotBlank()) confirmInstall(s.gameVersion)
             } catch (e: ModFormatException) {
                 closePending()
+                logError("ZIP", e.message)
                 _ui.update { it.copy(install = InstallUi.Failed(e.message ?: "")) }
             } catch (e: Exception) {
                 closePending()
+                logError("ZIP", e.message)
                 _ui.update {
                     it.copy(install = InstallUi.Failed(ctx.getString(R.string.install_read_failed), listOfNotNull(e.message)))
                 }
@@ -418,8 +479,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 closePending()
                 _ui.update { it.copy(install = InstallUi.Done(result)) }
                 rescan()
+                if (zipQueue.isNotEmpty()) { toast(ctx.getString(R.string.dual_next), ToastKind.INFO); kotlinx.coroutines.delay(1200); nextQueued() }
             } catch (e: Exception) {
                 log(ctx.getString(R.string.log_install_failed_fmt, p.title), false)
+                logError(p.title, e.message)
                 _ui.update {
                     it.copy(install = InstallUi.Failed(ctx.getString(R.string.install_failed_body), listOfNotNull(e.message)))
                 }
@@ -436,6 +499,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissInstall() {
         closePending()
         _ui.update { it.copy(install = null) }
+        if (zipQueue.isNotEmpty()) nextQueued()
     }
 
     private fun closePending() {

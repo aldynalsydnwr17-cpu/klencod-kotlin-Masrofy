@@ -1,5 +1,9 @@
 package app.fnfmodmanager.ui.screens
 
+import app.fnfmodmanager.ui.components.FnfIcon
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,7 +27,7 @@ import app.fnfmodmanager.ui.components.StatusChip
 import app.fnfmodmanager.ui.theme.FnfColors
 
 /** Actions and text of the two maintenance cards (save backup, cache). */
-class SettingsTools(val onBackup: () -> Unit, val onRestore: () -> Unit, val onClearCache: () -> Unit, val backupLabel: String)
+class SettingsTools(val onBackup: () -> Unit, val onRestore: () -> Unit, val onClearCache: () -> Unit, val backupLabel: String, val onCopyErrors: () -> Unit)
 
 @Composable
 fun SettingsScreen(
@@ -105,6 +109,26 @@ fun SettingsScreen(
                     stringResource(R.string.cache_do_fmt, android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, state.cacheBytes)),
                     tools.onClearCache, Modifier.fillMaxWidth(), icon = Ic.Trash, height = 46.dp,
                 )
+            }
+        }
+        // install error log
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FnfIcon(Ic.ErrorLog, size = 22.dp, red = true)
+                    Text(stringResource(R.string.errlog_title), style = MaterialTheme.typography.titleSmall, color = FnfColors.Text)
+                }
+                if (state.errors.isEmpty()) {
+                    Text(stringResource(R.string.errlog_empty), style = MaterialTheme.typography.bodySmall, color = FnfColors.Muted, modifier = Modifier.padding(top = 6.dp))
+                } else {
+                    val fmt = remember { java.text.SimpleDateFormat("d/M HH:mm", java.util.Locale.US) }
+                    Column(Modifier.padding(top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        state.errors.take(5).forEach { e ->
+                            Text("\u2068${fmt.format(java.util.Date(e.time))}  ${e.text}\u2069", style = MaterialTheme.typography.labelSmall, color = FnfColors.Muted, maxLines = 3)
+                        }
+                    }
+                    SecondaryButton(stringResource(R.string.errlog_copy), tools.onCopyErrors, Modifier.fillMaxWidth(), icon = Ic.Copy, height = 46.dp)
+                }
             }
         }
         item { InfoCard(Ic.Info, stringResource(R.string.settings_help_title), stringResource(R.string.settings_help_body)) }

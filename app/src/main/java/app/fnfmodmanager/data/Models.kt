@@ -138,6 +138,8 @@ data class UiState(
     val cacheBytes: Long = 0L,
     val toolsBusy: Boolean = false,
     val permGuide: Boolean = false,
+    val errors: List<ActivityItem> = emptyList(),
+    val statsBytes: Long = 0L,
     val explore: Explore = Explore(),
     val update: Updater.Offer? = null,
     val updateProgress: Float? = null,
@@ -179,5 +181,6 @@ data class Explore(
     val popular: Boolean = true,
     val error: String? = null,
     val busyId: Long? = null,
-    val progress: Float = 0f,
+    val done: Long = 0L,
+    val total: Long = 0L,
 )

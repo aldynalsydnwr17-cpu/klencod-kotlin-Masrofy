@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import app.fnfmodmanager.R
 import app.fnfmodmanager.data.Explore
 import app.fnfmodmanager.data.GameBanana
+import app.fnfmodmanager.ui.components.DownloadProgress
 import app.fnfmodmanager.ui.components.FnfTextField
 import app.fnfmodmanager.ui.components.GlassCard
 import app.fnfmodmanager.ui.components.Ic
@@ -44,7 +45,7 @@ import coil.compose.AsyncImage
 @Composable
 fun ExploreScreen(
     st: Explore, hasFolder: Boolean,
-    onSearch: (String) -> Unit, onMore: () -> Unit, onInstall: (GameBanana.Mod) -> Unit,
+    onSearch: (String) -> Unit, onMore: () -> Unit, onInstall: (GameBanana.Mod) -> Unit, onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var q by remember { mutableStateOf(st.query) }
@@ -79,7 +80,7 @@ fun ExploreScreen(
         }
         itemsIndexed(st.items, key = { _, m -> m.id }) { i, m ->
             if (i >= st.items.size - 3) LaunchedEffect(st.items.size) { onMore() }
-            ModRow(m, busy = st.busyId == m.id, progress = st.progress, locked = st.busyId != null, onInstall = { onInstall(m) })
+            ModRow(m, busy = st.busyId == m.id, done = st.done, total = st.total, locked = st.busyId != null, onInstall = { onInstall(m) }, onCancel = onCancel)
         }
         if (st.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = FnfColors.Accent, trackColor = FnfColors.Surface) }
         if (!st.loading && st.error == null && st.items.isEmpty() && st.page > 0) item { Text(stringResource(R.string.gb_empty), style = MaterialTheme.typography.bodyMedium, color = FnfColors.Muted) }
@@ -87,7 +88,7 @@ fun ExploreScreen(
 }
 
 @Composable
-private fun ModRow(m: GameBanana.Mod, busy: Boolean, progress: Float, locked: Boolean, onInstall: () -> Unit) {
+private fun ModRow(m: GameBanana.Mod, busy: Boolean, done: Long, total: Long, locked: Boolean, onInstall: () -> Unit, onCancel: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)).androidxBg()) {
@@ -99,7 +100,7 @@ private fun ModRow(m: GameBanana.Mod, busy: Boolean, progress: Float, locked: Bo
                 Text("♥ ${m.likes}   👁 ${m.views}", style = MaterialTheme.typography.labelSmall, color = FnfColors.Muted)
             }
         }
-        if (busy) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(top = 10.dp), color = FnfColors.Accent, trackColor = FnfColors.Surface)
+        if (busy) DownloadProgress(done, total, onCancel, Modifier.padding(top = 10.dp))
         else PrimaryButton(stringResource(R.string.gb_install), onInstall, Modifier.fillMaxWidth().padding(top = 10.dp), icon = Ic.Download, enabled = !locked, height = 44.dp)
     }
 }

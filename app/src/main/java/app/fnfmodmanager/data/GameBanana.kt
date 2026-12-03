@@ -70,10 +70,10 @@ object GameBanana {
         }
     }
 
-    fun download(ctx: Context, f: DlFile, onProgress: (Float) -> Unit): File {
+    fun download(ctx: Context, f: DlFile, cancelled: () -> Boolean, onProgress: (Long, Long) -> Unit): File {
         val dir = File(ctx.cacheDir, "dl").apply { mkdirs() }
         val out = File(dir, f.name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
-        Net.download(f.url, out, f.size, onProgress)
+        Net.download(f.url, out, f.size, cancelled, onProgress)
         return out
     }
 }

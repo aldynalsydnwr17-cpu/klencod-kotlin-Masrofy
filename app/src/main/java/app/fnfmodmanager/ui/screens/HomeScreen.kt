@@ -1,5 +1,13 @@
 package app.fnfmodmanager.ui.screens
 
+import app.fnfmodmanager.ui.theme.FnfColors
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import app.fnfmodmanager.ui.components.GlassCard
+import app.fnfmodmanager.data.fmtBytes
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -72,6 +80,14 @@ fun HomeScreen(state: UiState, player: PreviewPlayer.State, actions: HomeActions
                 onLaunch = actions.onLaunch,
             )
         }
+        if (state.modsTree != null) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatCard(state.mods.size.toString(), stringResource(R.string.stat_installed_label), stringResource(R.string.stat_enabled_fmt, state.mods.count { it.enabled }), Modifier.weight(1f))
+                    StatCard(fmtBytes(state.statsBytes), stringResource(R.string.stat_size_label), null, Modifier.weight(1f))
+                }
+            }
+        }
         item { ImportPanel(actions.onAddMod) }
         item { SectionHeader(stringResource(R.string.home_installed), icon = Ic.Library, action = stringResource(R.string.home_see_all), onAction = actions.onSeeAll) }
         if (state.mods.isNotEmpty()) {
@@ -88,6 +104,18 @@ fun HomeScreen(state: UiState, player: PreviewPlayer.State, actions: HomeActions
                     actionText = stringResource(R.string.import_cta), onAction = actions.onAddMod,
                 )
             }
+        }
+    }
+}
+
+/** Big neon number with its caption (and an optional smaller line). */
+@Composable
+private fun StatCard(value: String, label: String, sub: String?, modifier: Modifier = Modifier) {
+    GlassCard(modifier) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("\u2066$value\u2069", style = MaterialTheme.typography.titleLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold), color = FnfColors.AccentHigh, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = FnfColors.Text)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.labelSmall, color = FnfColors.Muted)
         }
     }
 }

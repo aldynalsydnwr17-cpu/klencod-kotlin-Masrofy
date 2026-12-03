@@ -43,7 +43,7 @@ object Updater {
 
     fun download(ctx: Context, o: Offer, onProgress: (Float) -> Unit): File {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-        return File(dir, "FNF-Mod-Manager-${o.build}.apk").also { Net.download(o.url, it, o.size, onProgress) }
+        return File(dir, "FNF-Mod-Manager-${o.build}.apk").also { Net.download(o.url, it, o.size) { d, t -> if (t > 0) onProgress(d.toFloat() / t) } }
     }
 
     /** Android always asks the user to confirm. Returns false when the "install unknown apps" switch had to be opened first. */

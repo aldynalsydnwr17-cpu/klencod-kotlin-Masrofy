@@ -134,7 +134,8 @@ class Installer(private val context: Context) {
             val files = p.source.files
             val skipPaths = p.findings.flatMap { it.skipPaths }.toSet()
             val renames = p.findings.flatMap { it.rename.entries }.associate { it.key to it.value }
-            val toCopy = files.filter { it.path != META_NAME && it.path !in skipPaths }
+            // a ZIP may list the same path twice; the last entry wins, like when it is extracted normally
+            val toCopy = files.filter { it.path != META_NAME && it.path !in skipPaths }.asReversed().distinctBy { it.path }.asReversed()
             p.findings.filter { it.skipPaths.isNotEmpty() }.forEach { warnings += it.text }
             val totalBytes = toCopy.sumOf { maxOf(it.size, 0L) }
             var bytesDone = 0L
@@ -148,6 +149,7 @@ class Installer(private val context: Context) {
                 val parent = dirFor(destPath.substringBeforeLast('/', ""))
                 var ok = false
                 var written = 0L
+                var why = ""
                 for (attempt in 0..1) {
                     val uri = fs.createFile(parent, name, mimeFor(name)) ?: throw IOException("مقدرتش أعمل الملف $name")
                     written = 0L
@@ -169,6 +171,7 @@ class Installer(private val context: Context) {
                             }
                         }
                     } catch (e: IOException) {
+                        why = "خطأ كتابة: ${e.message}"
                         fs.delete(uri)
                         continue
                     }
@@ -179,11 +182,14 @@ class Installer(private val context: Context) {
                         entries += ManifestStore.Entry(destPath, expected)
                         break
                     }
+                    why = "الاسم ${st?.name}، الحجم ${st?.size} والمتوقع $expected"
                     fs.delete(uri)
+                    // the provider renames to "name (1)" when the file already exists (e.g. same name in another letter case): remove the old one and retry
+                    if (st != null && st.name != name) fs.children(parent).firstOrNull { !it.isDir && it.name.equals(name, true) }?.let { fs.delete(it.uri) }
                 }
                 bytesDone += maxOf(written, 0L)
                 if (!ok) {
-                    if (isOptional(name)) warnings += "اتخطّيت الملف ${f.path}" else throw IOException("الملف ${f.path} ما اتكتبش سليم.")
+                    if (isOptional(name)) warnings += "اتخطّيت الملف ${f.path}" else throw IOException("الملف ${f.path} ما اتكتبش سليم ($why).")
                 }
                 onProgress(InstallPhase.COPY, index + 1, bytesDone, f.path)
             }
